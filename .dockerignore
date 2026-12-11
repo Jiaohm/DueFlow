@@ -1,0 +1,8 @@
+target/
+.local/
+.git/
+.idea/
+.mvn/
+*.md
+*.png
+*.log

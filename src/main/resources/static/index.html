@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DueFlow · 履约工作台</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --panel: #fff;
+    --line: #e4e8f0;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --blue: #2563eb;
+    --blue-soft: #eaf1ff;
+    --green: #15803d;
+    --green-soft: #e9f7ee;
+    --amber: #b45309;
+    --amber-soft: #fff4e0;
+    --red: #b91c1c;
+    --red-soft: #fdecec;
+    --gray-soft: #f1f3f7;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  button, input, select { font: inherit; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 9px; background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px;
+  }
+  .brand b { display: block; font-size: 14px; }
+  .brand .sub { display: block; font-size: 11px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .env-chip {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
+    background: var(--gray-soft); color: var(--muted); border: 1px solid var(--line);
+  }
+  .engine-status { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .engine-status i { width: 7px; height: 7px; border-radius: 50%; background: #9ca3af; }
+  .engine-status.ok i { background: var(--green); }
+  .engine-status.down i { background: var(--red); }
+  .clock { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .workbench {
+    flex: 1; min-height: 0; display: grid;
+    grid-template-columns: 300px minmax(420px, 1fr) 320px;
+    gap: 14px; padding: 14px; overflow: hidden;
+  }
+  .panel {
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+  }
+  .panel-head h2 { margin: 0; font-size: 14px; }
+  .panel-scroll { overflow: auto; padding: 12px 14px; min-height: 0; }
+  .role-badge {
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    background: var(--blue-soft); color: var(--blue); white-space: nowrap;
+  }
+  .role-badge.merchant { background: var(--amber-soft); color: var(--amber); }
+  .block { margin-bottom: 16px; }
+  .block:last-child { margin-bottom: 0; }
+  .block h3 { font-size: 12px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .block-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .block-head h3 { margin: 0; }
+  .count {
+    font-size: 11px; background: var(--gray-soft); border-radius: 999px;
+    padding: 1px 7px; color: var(--muted);
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .field > span { font-size: 11px; color: var(--muted); }
+  .field select, .field input {
+    width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px;
+    background: #fff; color: var(--text); font-size: 12.5px; outline: none;
+  }
+  .field select:focus, .field input:focus { border-color: var(--blue); }
+  .field-row { display: flex; gap: 8px; align-items: flex-end; }
+  .field-row .field { flex: 1; }
+  .total-preview {
+    font-weight: 600; color: var(--blue); font-size: 13px;
+    padding-bottom: 9px; white-space: nowrap;
+  }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.55; margin: 6px 0 0; }
+  .muted { color: var(--muted); }
+  .countdown { color: var(--amber); font-variant-numeric: tabular-nums; }
+  .countdown.waiting { color: var(--muted); font-weight: 500; }
+
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    border-radius: 7px; padding: 7px 10px; font-size: 12.5px; cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+  .btn.ghost { background: #fff; }
+  .btn.small { padding: 4px 8px; font-size: 11.5px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .block-btn { width: 100%; margin-top: 2px; }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .list-item {
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+    background: #fff; display: flex; flex-direction: column; gap: 5px;
+  }
+  .list-item.clickable { cursor: pointer; }
+  .list-item.clickable:hover { border-color: #c7d2fe; background: #fbfcff; }
+  .li-main { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; }
+  .li-main b { font-size: 13px; }
+  .li-sub { font-size: 11px; color: var(--muted); }
+  .li-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.UNPAID { background: var(--amber-soft); color: var(--amber); }
+  .pill.PAYING { background: #e0f2fe; color: #0369a1; }
+  .pill.PAID { background: var(--blue-soft); color: #1d4ed8; }
+  .pill.ACCEPTED { background: #eef2ff; color: #4338ca; }
+  .pill.COMPLETED { background: var(--green-soft); color: var(--green); }
+  .pill.CANCELED { background: var(--gray-soft); color: var(--muted); }
+  .pill.REFUNDING { background: var(--amber-soft); color: var(--amber); }
+  .pill.REFUNDED { background: var(--red-soft); color: var(--red); }
+  .pill.UNUSED { background: var(--green-soft); color: var(--green); }
+  .pill.LOCKED { background: var(--blue-soft); color: var(--blue); }
+  .pill.USED { background: var(--gray-soft); color: var(--muted); }
+  .pill.EXPIRED { background: var(--gray-soft); color: #9ca3af; }
+
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-size: 11.5px; padding: 4px 9px; border-radius: 7px; cursor: pointer;
+  }
+  .tab:hover { color: var(--blue); }
+  .tab.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+  .board-summary {
+    padding: 8px 14px; font-size: 11px; color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+  .board-list { display: flex; flex-direction: column; gap: 10px; }
+  .order-card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    background: #fff; transition: box-shadow .2s, border-color .2s;
+  }
+  .order-card.done { background: #fafbfc; }
+  .order-card.highlight { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+  .order-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .order-id-amount b { font-size: 14px; margin-right: 8px; }
+  .order-id-amount span { color: var(--blue); font-weight: 600; font-size: 13px; }
+  .order-meta {
+    margin-top: 4px; font-size: 11px; color: var(--muted);
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .coupon-tag { background: var(--gray-soft); border-radius: 4px; padding: 1px 5px; }
+  .taskline { display: flex; align-items: center; gap: 5px; margin: 10px 0 8px; flex-wrap: wrap; }
+  .step { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+  .step::before {
+    content: ''; width: 9px; height: 9px; border-radius: 50%;
+    border: 2px solid var(--line); background: #fff; flex: none;
+  }
+  .step.done { color: var(--green); }
+  .step.done::before { border-color: var(--green); background: var(--green); }
+  .step.active { color: var(--blue); font-weight: 600; }
+  .step.active::before { border-color: var(--blue); background: var(--blue); animation: pulse 1.2s infinite; }
+  .step.failed { color: var(--red); }
+  .step.failed::before { border-color: var(--red); background: var(--red); }
+  .conn { display: inline-block; width: 26px; height: 2px; background: var(--line); }
+  .conn.done { background: var(--green); }
+  .conn.active { background: linear-gradient(90deg, var(--green), var(--blue)); }
+  .conn.failed { background: var(--red); }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .35); }
+    50% { box-shadow: 0 0 0 5px rgba(37, 99, 235, 0); }
+  }
+  .watchdog {
+    font-size: 12px; color: var(--amber); background: #fffaf0;
+    border: 1px dashed #f3d19e; padding: 6px 8px; border-radius: 7px;
+  }
+  .watchdog.ok { color: var(--green); background: #f3fbf6; border-color: #c7ead4; }
+  .watchdog .countdown { color: var(--amber); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .watchdog .countdown.waiting { color: var(--muted); font-weight: 500; }
+  .branch { margin-top: 8px; font-size: 12px; font-weight: 600; padding: 6px 8px; border-radius: 7px; }
+  .branch.danger { background: var(--red-soft); color: var(--red); }
+  .branch.muted { background: var(--gray-soft); color: var(--muted); }
+  .result { font-size: 12px; margin-top: 8px; }
+  .result.ok { color: var(--green); font-weight: 600; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stats > div { border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; }
+  .stats b { display: block; font-size: 16px; color: var(--text); }
+  .stats span { font-size: 10.5px; color: var(--muted); }
+  .empty {
+    border: 1px dashed var(--line); border-radius: 9px; padding: 18px;
+    text-align: center; color: var(--muted); font-size: 12px; line-height: 1.6;
+  }
+  .empty.small { padding: 10px; font-size: 11.5px; }
+
+  .engine-bar {
+    border-top: 1px solid var(--line); background: var(--panel);
+    padding: 10px 16px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .engine-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .engine-title {
+    font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; background: transparent; border: 0; padding: 0;
+    color: var(--text); font-family: inherit; cursor: pointer;
+  }
+  .engine-title:hover .chev { color: var(--blue); }
+  .engine-title .dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+  .engine-title .dot.ok { background: var(--green); }
+  .engine-title .dot.down { background: var(--red); }
+  .engine-title .chev { color: var(--muted); font-size: 11px; transition: transform .15s; }
+  .engine-title[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .pipeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pipe-node {
+    display: flex; flex-direction: column; align-items: center; min-width: 86px;
+    padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--gray-soft); transition: background .2s, border-color .2s;
+  }
+  .pipe-node b { font-size: 13px; line-height: 1.2; }
+  .pipe-node span { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+  .pipe-node em { font-style: normal; font-size: 10px; color: #9ca3af; }
+  .pipe-node.pulse { background: var(--blue-soft); border-color: var(--blue); }
+  .pipe-arrow { color: #c3cad6; font-size: 12px; }
+  .engine-sub {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .engine-sub b { color: var(--text); font-weight: 600; }
+  .engine-meta { color: var(--muted); }
+  .engine-help {
+    font-size: 11.5px; color: var(--muted); line-height: 1.6;
+    background: var(--gray-soft); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px;
+  }
+  .engine-help b { color: var(--text); }
+
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; max-width: 380px;
+    padding: 10px 14px; border-radius: 9px; background: #111827; color: #fff;
+    font-size: 12.5px; opacity: 0; transform: translateY(8px);
+    pointer-events: none; transition: opacity .2s, transform .2s; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.error { background: #991b1b; }
+  .toast.success { background: #166534; }
+  .toast.info { background: #1e3a8a; }
+
+  @media (max-width: 1150px) {
+    body { height: auto; overflow: auto; }
+    .workbench { grid-template-columns: 1fr; overflow: visible; }
+    .panel-scroll { max-height: 55vh; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">DF</div>
+    <div>
+      <b>DueFlow</b>
+      <span class="sub">本地生活履约工作台</span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="env-chip">本地演示</span>
+    <span id="engineStatus" class="engine-status"><i></i>引擎连接中</span>
+    <span id="clock" class="clock">--:--:--</span>
+    <button id="clearBoardBtn" class="btn ghost small">清空看板</button>
+  </div>
+</header>
+
+<main class="workbench">
+
+  <!-- 客户工作台 -->
+  <aside class="panel">
+    <div class="panel-head">
+      <h2>客户工作台</h2>
+      <span class="role-badge">客户 · 用户 1</span>
+    </div>
+    <div class="panel-scroll">
+      <section class="block">
+        <h3>下单</h3>
+        <label class="field"><span>商品</span><select id="productSelect"><option value="">正在加载商品…</option></select></label>
+        <div class="field-row">
+          <label class="field"><span>数量</span><input id="qtyInput" type="number" min="1" max="99" value="1"></label>
+          <div id="totalPreview" class="total-preview">—</div>
+        </div>
+        <label class="field"><span>优惠券</span><select id="couponSelect"><option value="">不使用优惠券</option></select></label>
+        <button id="createOrderBtn" class="btn primary block-btn" disabled>下单</button>
+        <p class="hint">不支付 10 秒自动取消；用券下单会锁定券，取消后自动释放。</p>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h3>我的券</h3>
+          <button id="issueCouponBtn" class="btn ghost small">领演示券</button>
+        </div>
+        <div id="couponList" class="list"><div class="empty small">正在加载…</div></div>
+      </section>
+
+      <section class="block">
+        <h3>我的订单</h3>
+        <div id="customerOrders" class="list"><div class="empty small">正在加载…</div></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 履约订单看板 -->
+  <main class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>履约订单看板</h2>
+        <p class="hint">支付超时 10 秒 · 商家接单超时 10 秒 · 超时由延迟任务引擎自动推进</p>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-filter="all">全部</button>
+        <button class="tab" data-filter="active">进行中</button>
+        <button class="tab" data-filter="done">已结束</button>
+      </div>
+    </div>
+    <div id="boardSummary" class="board-summary">进行中 0 · 已结束 0</div>
+    <div id="orderBoard" class="panel-scroll board-list"><div class="empty">正在连接系统…</div></div>
+  </main>
+
+  <!-- 商家工作台 -->
+  <aside class="panel">
+    <div class="panel-head">
+      <h2>商家工作台</h2>
+      <span class="role-badge merchant">商家 · 店铺 1</span>
+    </div>
+    <div class="panel-scroll">
+      <section class="block">
+        <div class="block-head">
+          <h3>待接单</h3>
+          <span id="pendingCount" class="count">0</span>
+        </div>
+        <div id="merchantPending" class="list"><div class="empty small">正在加载…</div></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h3>履约中</h3>
+          <span id="acceptedCount" class="count">0</span>
+        </div>
+        <div id="merchantAccepted" class="list"><div class="empty small">正在加载…</div></div>
+      </section>
+
+      <section class="block">
+        <h3>本次数据</h3>
+        <div class="stats">
+          <div><b id="statAccepted">0</b><span>接单</span></div>
+          <div><b id="statCompleted">0</b><span>完成</span></div>
+          <div><b id="statRefunded">0</b><span>退款</span></div>
+          <div><b id="statRevenue">¥0.00</b><span>营收</span></div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+</main>
+
+<!-- 延迟任务引擎状态条 -->
+<footer class="engine-bar">
+  <div class="engine-row">
+    <button id="engineHelpBtn" class="engine-title" type="button" aria-expanded="false" title="点击查看引擎说明">
+      <span class="dot" id="engineDot"></span>延迟任务引擎
+      <span class="chev">▸</span>
+    </button>
+    <div class="pipeline">
+      <div class="pipe-node" data-stage="pending" title="业务写操作与延迟任务在同一事务写入，任务表是真相源"><b id="mPending">0</b><span>PENDING</span><em>业务表+任务表</em></div>
+      <span class="pipe-arrow">→</span>
+      <div class="pipe-node" title="未来 24 小时内到期的任务索引，调度器每 200ms 轮询"><b>—</b><span>近窗</span><em>Redis ZSet</em></div>
+      <span class="pipe-arrow">→</span>
+      <div class="pipe-node" data-stage="claimed" title="任务被 CAS 认领后投递到 RabbitMQ，worker 手动 ack"><b id="mClaimed">0</b><span>CLAIMED</span><em>RabbitMQ</em></div>
+      <span class="pipe-arrow">→</span>
+      <div class="pipe-node" data-stage="success" title="worker 执行 handler，先检查业务状态；重复执行不会产生第二次副作用"><b id="mSuccess">0</b><span>SUCCESS</span><em>Worker</em></div>
+      <span class="pipe-arrow">→</span>
+      <div class="pipe-node" data-stage="dead" title="超过最大重试次数进入死信，可通过管理接口人工重放"><b id="mDead">0</b><span>DEAD</span><em>死信</em></div>
+    </div>
+  </div>
+  <div class="engine-sub">
+    <span>最近事件：<b id="engineEvent">等待任务…</b></span>
+    <span id="engineMeta" class="engine-meta"></span>
+  </div>
+  <div id="engineHelp" class="engine-help" hidden>
+    <b>这是什么？</b> 这是延迟任务引擎的实时状态（只读），不是操作按钮。
+    客户支付、商家接单、超时取消/退款，都由它按任务时间推进。
+    链路：业务与任务同事务写入「业务表+任务表」→ Redis 近窗索引 → RabbitMQ → Worker 执行 → 业务状态机；
+    数字是当前各状态任务数，「最近事件」是最近一次任务执行结果。鼠标悬停各阶段可看说明。
+  </div>
+</footer>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* ============================== 常量与状态 ============================== */
+const CUSTOMER_ID = 1;
+const MERCHANT_USER_ID = 1001;
+const SHOP_ID = 1;
+const ADMIN_TOKEN = 'demo-admin';
+const PAY_TIMEOUT_MS = 10000;
+const ACCEPT_TIMEOUT_MS = 10000;
+const STORAGE_KEY = 'dueflow.workbench.session.v1';
+
+const STATUS_LABEL = {
+  UNPAID: '待支付', PAYING: '支付中', PAID: '已支付', ACCEPTED: '已接单',
+  COMPLETED: '已完成', CANCELED: '已取消', REFUNDING: '退款中', REFUNDED: '已退款'
+};
+const COUPON_LABEL = { UNUSED: '可用', LOCKED: '已锁定', USED: '已使用', EXPIRED: '已过期' };
+const TASK_LABELS = {
+  ORDER_PAY_TIMEOUT: '支付超时', MERCHANT_ACCEPT_TIMEOUT: '接单超时',
+  COUPON_EXPIRE: '券过期', APPOINTMENT_REMIND: '预约提醒'
+};
+const ACTIVE_STATUSES = ['UNPAID', 'PAYING', 'PAID', 'ACCEPTED', 'REFUNDING'];
+
+const state = {
+  token: null,
+  merchantToken: null,
+  products: [],
+  orders: new Map(),      // id -> { order, meta }
+  coupons: new Map(),     // id -> coupon
+  taskStatus: new Map(),  // taskId -> status
+  tasksInitialized: false,
+  filter: 'all',
+  busy: new Set(),
+  polling: false,
+  dirty: false,
+  started: false,
+  restored: false,
+  lastMetricsAt: 0,
+  lastCouponsAt: 0
+};
+
+/* ============================== 基础工具 ============================== */
+const $ = sel => document.querySelector(sel);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function setText(sel, value) {
+  const el = $(sel);
+  if (el) el.textContent = value;
+}
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+}
+
+function parseTime(value) {
+  if (!value) return null;
+  const text = String(value).replace(/\.(\d{3})\d+/, '.$1');
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
+function formatTime(value) {
+  const ms = parseTime(value);
+  if (!ms) return '-';
+  return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function statusLabel(status) { return STATUS_LABEL[status] || status || '未知'; }
+function couponLabel(status) { return COUPON_LABEL[status] || status || '未知'; }
+function isActive(status) { return ACTIVE_STATUSES.includes(status); }
+
+let toastTimer = null;
+function toast(message, type = 'info') {
+  const el = $('#toast');
+  if (!el) return;
+  el.textContent = message;
+  el.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+function updateClock() {
+  setText('#clock', new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+}
+
+/* ============================== API 请求 ============================== */
+async function request(method, path, body, opts = {}) {
+  const headers = {};
+  const token = opts.token !== undefined ? opts.token : state.token;
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.headers) Object.assign(headers, opts.headers);
+
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch (e) {
+    throw new Error('无法连接后端：' + e.message);
+  }
+
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+
+  if (!res.ok) {
+    const msg = (data && data.message) ? data.message
+      : (typeof data === 'string' && data ? data : 'HTTP ' + res.status);
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+async function loginCustomer() {
+  const data = await request('POST', '/api/auth/login', { userId: CUSTOMER_ID }, { token: null });
+  state.token = data.token;
+}
+
+async function loginMerchant() {
+  const data = await request('POST', '/api/auth/login', { userId: MERCHANT_USER_ID }, { token: null });
+  state.merchantToken = data.token;
+}
+
+async function withAuth(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e && e.status === 401) {
+      await loginCustomer();
+      return await fn();
+    }
+    throw e;
+  }
+}
+
+async function withMerchantAuth(fn) {
+  if (!state.merchantToken) await loginMerchant();
+  try {
+    return await fn();
+  } catch (e) {
+    if (e && e.status === 401) {
+      await loginMerchant();
+      return await fn();
+    }
+    throw e;
+  }
+}
+
+/* ============================== 本地会话 ============================== */
+function saveSession() {
+  const data = {
+    orderIds: [...state.orders.keys()],
+    couponIds: [...state.coupons.keys()]
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+}
+
+async function restoreSession() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { saved = {}; }
+
+  const orderIds = Array.isArray(saved.orderIds) ? saved.orderIds.slice(0, 30) : [];
+  const couponIds = Array.isArray(saved.couponIds) ? saved.couponIds.slice(0, 20) : [];
+
+  await Promise.all(orderIds.map(async id => {
+    try {
+      const order = await withAuth(() => request('GET', '/api/orders/' + id));
+      state.orders.set(Number(order.id), { order, meta: makeMeta(order) });
+    } catch (e) { /* 订单不存在或不属于当前用户，丢弃 */ }
+  }));
+
+  await Promise.all(couponIds.map(async id => {
+    try {
+      const coupon = await withAuth(() => request('GET', '/api/coupons/' + id));
+      state.coupons.set(Number(coupon.id), coupon);
+    } catch (e) { /* 券不存在，丢弃 */ }
+  }));
+}
+
+/* ============================== 订单状态与任务线 ============================== */
+function makeMeta(order) {
+  const meta = {
+    cancelReason: null,
+    refundReason: null,
+    payDeadline: null,
+    acceptDeadline: null
+  };
+  if (order.status === 'UNPAID' || order.status === 'PAYING') {
+    meta.payDeadline = (parseTime(order.createdAt) || Date.now()) + PAY_TIMEOUT_MS;
+  }
+  if (order.status === 'PAID') {
+    meta.acceptDeadline = (parseTime(order.payTime) || Date.now()) + ACCEPT_TIMEOUT_MS;
+  }
+  if (order.status === 'CANCELED') {
+    meta.cancelReason = inferCancelReason(order);
+  }
+  if (order.status === 'REFUNDING' || order.status === 'REFUNDED') {
+    meta.refundReason = inferRefundReason(order);
+  }
+  return meta;
+}
+
+function inferCancelReason(order) {
+  const created = parseTime(order.createdAt);
+  const canceled = parseTime(order.cancelTime);
+  if (created && canceled) {
+    const diff = canceled - created;
+    if (diff >= PAY_TIMEOUT_MS - 2000 && diff <= PAY_TIMEOUT_MS + 5000) return '支付超时';
+  }
+  return '用户取消';
+}
+
+function inferRefundReason(order) {
+  return order.cancelTime ? '晚到支付自动退款' : '商家超时未接单';
+}
+
+function applyOrder(order) {
+  const id = Number(order.id);
+  const existing = state.orders.get(id);
+  const meta = existing ? existing.meta : makeMeta(order);
+  const oldStatus = existing ? existing.order.status : null;
+  let changed = false;
+
+  if (!existing) changed = true;
+  if (existing && oldStatus !== order.status) {
+    changed = true;
+    onTransition(id, oldStatus, order, meta);
+  }
+
+  if (order.status === 'UNPAID' || order.status === 'PAYING') {
+    if (!meta.payDeadline) {
+      meta.payDeadline = (parseTime(order.createdAt) || Date.now()) + PAY_TIMEOUT_MS;
+    }
+  } else {
+    meta.payDeadline = null;
+  }
+
+  if (order.status === 'PAID') {
+    if (!meta.acceptDeadline) {
+      meta.acceptDeadline = (parseTime(order.payTime) || Date.now()) + ACCEPT_TIMEOUT_MS;
+    }
+  } else {
+    meta.acceptDeadline = null;
+  }
+
+  state.orders.set(id, { order, meta });
+  if (changed) state.dirty = true;
+  return changed;
+}
+
+function onTransition(id, oldStatus, order, meta) {
+  if (order.status === 'PAID') {
+    setEngineEvent(`客户支付成功 · 订单 #${id}，接单超时任务已创建`);
+  } else if (order.status === 'ACCEPTED') {
+    setEngineEvent(`商家接单 · 订单 #${id}，接单超时看门狗解除`);
+  } else if (order.status === 'COMPLETED') {
+    setEngineEvent(`客户确认完成 · 订单 #${id}`);
+  } else if (order.status === 'CANCELED') {
+    if (meta.cancelReason === '用户取消') {
+      setEngineEvent(`客户取消 · 订单 #${id}`);
+    } else {
+      meta.cancelReason = '支付超时';
+      setEngineEvent(`支付超时任务触发 · 订单 #${id} 已取消`);
+    }
+  } else if (order.status === 'REFUNDING' || order.status === 'REFUNDED') {
+    if (oldStatus === 'CANCELED') {
+      meta.refundReason = '晚到支付自动退款';
+      setEngineEvent(`晚到支付 · 订单 #${id} 自动退款`);
+    } else if (oldStatus !== 'REFUNDING') {
+      meta.refundReason = '商家超时未接单';
+      setEngineEvent(`接单超时任务触发 · 订单 #${id} 已退款`);
+    }
+  }
+}
+
+function buildSteps(order) {
+  switch (order.status) {
+    case 'UNPAID':
+    case 'PAYING':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'active' },
+        { label: '接单', state: 'future' }, { label: '完成', state: 'future' }
+      ];
+    case 'PAID':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'done' },
+        { label: '接单', state: 'active' }, { label: '完成', state: 'future' }
+      ];
+    case 'ACCEPTED':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'done' },
+        { label: '接单', state: 'done' }, { label: '完成', state: 'active' }
+      ];
+    case 'COMPLETED':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'done' },
+        { label: '接单', state: 'done' }, { label: '完成', state: 'done' }
+      ];
+    case 'CANCELED':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'failed' },
+        { label: '接单', state: 'future' }, { label: '完成', state: 'future' }
+      ];
+    case 'REFUNDING':
+    case 'REFUNDED':
+      return [
+        { label: '下单', state: 'done' }, { label: '支付', state: 'done' },
+        { label: '接单', state: 'failed' }, { label: '完成', state: 'future' }
+      ];
+    default:
+      return [];
+  }
+}
+
+function connClass(steps, index) {
+  const prev = steps[index - 1];
+  const cur = steps[index];
+  if (!prev || !cur) return '';
+  if (cur.state === 'failed') return 'failed';
+  if (prev.state === 'done' && (cur.state === 'done' || cur.state === 'active' || cur.state === 'future')) return 'done';
+  if (prev.state === 'active') return 'active';
+  return '';
+}
+
+function couponNoteText(order) {
+  if (!order.couponId) return '';
+  const coupon = state.coupons.get(Number(order.couponId));
+  if (!coupon) return `，券 #${order.couponId}`;
+  const map = { UNUSED: '券已释放', LOCKED: '券已锁定', USED: '券已使用', EXPIRED: '券已过期' };
+  return '，' + (map[coupon.status] || `券 #${order.couponId}`);
+}
+
+function watchdogHtml(order) {
+  switch (order.status) {
+    case 'UNPAID':
+    case 'PAYING':
+      return `<div class="watchdog">看门狗：支付超时任务 · 剩余 <b class="countdown" data-order="${order.id}" data-kind="pay">--</b> · 超时自动取消并释放券</div>`;
+    case 'PAID':
+      return `<div class="watchdog">看门狗：商家接单超时任务 · 剩余 <b class="countdown" data-order="${order.id}" data-kind="accept">--</b> · 超时自动退款</div>`;
+    case 'ACCEPTED':
+      return '<div class="watchdog ok">看门狗已解除 · 等待客户确认完成</div>';
+    case 'COMPLETED':
+      return '<div class="result ok">履约完成</div>';
+    default:
+      return '';
+  }
+}
+
+function branchHtml(order, meta) {
+  if (order.status === 'CANCELED') {
+    const reason = meta.cancelReason || inferCancelReason(order);
+    const cls = reason === '支付超时' ? 'danger' : 'muted';
+    return `<div class="branch ${cls}">${reason} → 订单已取消${couponNoteText(order)}</div>`;
+  }
+  if (order.status === 'REFUNDING' || order.status === 'REFUNDED') {
+    const reason = meta.refundReason || inferRefundReason(order);
+    const tail = order.status === 'REFUNDED' ? '已退款' : '退款中';
+    return `<div class="branch danger">${reason} → ${tail}</div>`;
+  }
+  return '';
+}
+
+/* ============================== 引擎事件 ============================== */
+function setEngineEvent(text) {
+  setText('#engineEvent', text);
+}
+
+function pulseEngine(stage) {
+  const node = document.querySelector(`.pipe-node[data-stage="${stage}"]`);
+  if (!node) return;
+  node.classList.add('pulse');
+  setTimeout(() => node.classList.remove('pulse'), 900);
+}
+
+function setEngineStatus(ok) {
+  const el = $('#engineStatus');
+  if (el) {
+    el.classList.toggle('ok', ok === true);
+    el.classList.toggle('down', ok === false);
+    el.innerHTML = '<i></i>' + (ok === true ? '引擎运行中' : ok === false ? '引擎不可达' : '引擎连接中');
+  }
+  const dot = $('#engineDot');
+  if (dot) {
+    dot.classList.toggle('ok', ok === true);
+    dot.classList.toggle('down', ok === false);
+  }
+}
+
+function taskEventText(task) {
+  const label = TASK_LABELS[task.bizType] || task.bizType;
+  const rec = state.orders.get(Number(task.bizKey));
+  const order = rec ? rec.order : null;
+  const taskAt = parseTime(task.updatedAt) || Date.now();
+
+  if (task.bizType === 'ORDER_PAY_TIMEOUT' && order) {
+    if (order.status === 'CANCELED') {
+      const cancelAt = parseTime(order.cancelTime);
+      if (cancelAt && taskAt - cancelAt < 2500) {
+        return `支付超时任务 #${task.id} 触发 → 订单 #${order.id} 已取消`;
+      }
+      return `支付超时任务 #${task.id} 执行完成（订单已取消，跳过）`;
+    }
+    if (['PAID', 'ACCEPTED', 'COMPLETED', 'REFUNDING', 'REFUNDED'].includes(order.status)) {
+      return `支付超时任务 #${task.id} 执行完成（订单已支付，跳过）`;
+    }
+  }
+
+  if (task.bizType === 'MERCHANT_ACCEPT_TIMEOUT' && order) {
+    if (order.status === 'REFUNDED' || order.status === 'REFUNDING') {
+      const refundAt = parseTime(order.refundTime) || parseTime(order.updatedAt) || Date.now();
+      if (taskAt - refundAt < 2500) {
+        return `接单超时任务 #${task.id} 触发 → 订单 #${order.id} 已退款`;
+      }
+      return `接单超时任务 #${task.id} 执行完成（订单已退款，跳过）`;
+    }
+    if (order.status === 'ACCEPTED' || order.status === 'COMPLETED') {
+      return `接单超时任务 #${task.id} 执行完成（商家已接单，跳过）`;
+    }
+  }
+
+  return `${label}任务 #${task.id} 执行成功`;
+}
+
+/* ============================== 刷新数据 ============================== */
+async function loadProducts() {
+  const products = await withAuth(() => request('GET', '/api/products?shopId=' + SHOP_ID));
+  state.products = Array.isArray(products) ? products : [];
+  renderProducts();
+  $('#createOrderBtn').disabled = state.products.length === 0;
+}
+
+async function refreshTasks() {
+  let tasks;
+  try {
+    tasks = await request('GET', '/api/admin/tasks', undefined, { token: null });
+  } catch (e) {
+    return;
+  }
+  if (!Array.isArray(tasks)) return;
+
+  for (const task of tasks) {
+    const id = Number(task.id);
+    const prev = state.taskStatus.get(id);
+    if (state.tasksInitialized && prev && prev !== task.status) {
+      if (task.status === 'CLAIMED' && prev === 'PENDING') pulseEngine('claimed');
+      if (task.status === 'SUCCESS') {
+        setEngineEvent(taskEventText(task));
+        pulseEngine('success');
+      }
+      if (task.status === 'DEAD') {
+        const label = TASK_LABELS[task.bizType] || task.bizType;
+        setEngineEvent(`${label}任务 #${id} 进入死信`);
+        pulseEngine('dead');
+      }
+    }
+    state.taskStatus.set(id, task.status);
+  }
+  state.tasksInitialized = true;
+
+  // 用真实任务的 executeAt 校准倒计时
+  for (const task of tasks) {
+    if (task.bizType !== 'ORDER_PAY_TIMEOUT' && task.bizType !== 'MERCHANT_ACCEPT_TIMEOUT') continue;
+    const rec = state.orders.get(Number(task.bizKey));
+    if (!rec) continue;
+    const deadline = parseTime(task.executeAt);
+    if (!deadline) continue;
+    if (task.bizType === 'ORDER_PAY_TIMEOUT') rec.meta.payDeadline = deadline;
+    else rec.meta.acceptDeadline = deadline;
+  }
+}
+
+function renderMetrics(metrics) {
+  const tasks = metrics.tasks || {};
+  setText('#mPending', tasks.PENDING ?? 0);
+  setText('#mClaimed', tasks.CLAIMED ?? 0);
+  setText('#mSuccess', tasks.SUCCESS ?? 0);
+  setText('#mDead', tasks.DEAD ?? 0);
+
+  const lag = metrics.lagMs || {};
+  const parts = [`重试 ${metrics.retryTasks ?? 0}`, `DLQ ${metrics.dlqLogs ?? 0}`];
+  if (lag.sample > 0) parts.push(`lag P50 ${lag.p50}ms · P99 ${lag.p99}ms`);
+  else parts.push('lag 暂无样本');
+  setText('#engineMeta', parts.join(' · '));
+}
+
+async function refreshMetrics() {
+  try {
+    const metrics = await request('GET', '/api/admin/metrics', undefined, { token: null });
+    renderMetrics(metrics);
+    setEngineStatus(true);
+  } catch (e) {
+    setEngineStatus(false);
+  }
+}
+
+async function refreshOrders() {
+  const ids = [...state.orders.keys()];
+  if (!ids.length) return;
+  let changed = false;
+
+  await Promise.all(ids.map(async id => {
+    try {
+      const order = await withAuth(() => request('GET', '/api/orders/' + id));
+      if (applyOrder(order)) changed = true;
+    } catch (e) {
+      const missing = e.status === 404 || (e.status === 400 && /不存在/.test(e.message || ''));
+      if (missing) {
+        state.orders.delete(id);
+        changed = true;
+      }
+    }
+  }));
+
+  if (changed) {
+    state.dirty = true;
+    saveSession();
+  }
+}
+
+async function refreshCoupons() {
+  const ids = [...state.coupons.keys()];
+  if (!ids.length) return;
+  let changed = false;
+
+  await Promise.all(ids.map(async id => {
+    try {
+      const coupon = await withAuth(() => request('GET', '/api/coupons/' + id));
+      const old = state.coupons.get(id);
+      if (!old || old.status !== coupon.status) changed = true;
+      state.coupons.set(id, coupon);
+    } catch (e) {
+      const missing = e.status === 404 || (e.status === 400 && /不存在/.test(e.message || ''));
+      if (missing) {
+        state.coupons.delete(id);
+        changed = true;
+      }
+    }
+  }));
+
+  if (changed) {
+    state.dirty = true;
+    saveSession();
+  }
+}
+
+async function refreshOrderSafe(id) {
+  try {
+    const order = await withAuth(() => request('GET', '/api/orders/' + id));
+    applyOrder(order);
+    state.dirty = true;
+  } catch (e) { /* ignore */ }
+}
+
+async function waitForStatus(id, want, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start <= timeoutMs) {
+    try {
+      const order = await withAuth(() => request('GET', '/api/orders/' + id));
+      applyOrder(order);
+      if (order.status === want) {
+        state.dirty = true;
+        return order;
+      }
+    } catch (e) {
+      if (e.status === 404) return null;
+    }
+    await sleep(300);
+  }
+  return null;
+}
+
+/* ============================== 渲染 ============================== */
+function renderProducts() {
+  const select = $('#productSelect');
+  const prev = select.value;
+  select.innerHTML = '';
+  if (!state.products.length) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '暂无在售商品';
+    select.appendChild(opt);
+  } else {
+    for (const p of state.products) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.name} · ¥${money(p.price)}`;
+      select.appendChild(opt);
+    }
+  }
+  if ([...select.options].some(o => o.value === prev)) select.value = prev;
+  updateTotalPreview();
+}
+
+function renderCouponSelect() {
+  const select = $('#couponSelect');
+  const prev = select.value;
+  select.innerHTML = '<option value="">不使用优惠券</option>';
+  const unused = [...state.coupons.values()]
+    .filter(c => c.status === 'UNUSED')
+    .sort((a, b) => Number(a.id) - Number(b.id));
+
+  for (const c of unused) {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = `券 #${c.id} · 减 ¥${money(c.discount)} · ${formatTime(c.expireAt)} 到期`;
+    select.appendChild(opt);
+  }
+  if ([...select.options].some(o => o.value === prev)) select.value = prev;
+}
+
+function renderCouponList() {
+  const el = $('#couponList');
+  const list = [...state.coupons.values()].sort((a, b) => Number(b.id) - Number(a.id));
+  if (!list.length) {
+    el.innerHTML = '<div class="empty small">暂无券，点「领演示券」</div>';
+    return;
+  }
+  el.innerHTML = list.map(c => `
+    <div class="list-item">
+      <div class="li-main">
+        <b>¥${money(c.discount)}</b>
+        <span class="muted">券 #${c.id}</span>
+        <span class="pill ${c.status}">${couponLabel(c.status)}</span>
+      </div>
+      <div class="li-sub">${formatTime(c.expireAt)} 到期${c.orderId ? ' · 订单 #' + c.orderId : ''}</div>
+    </div>`).join('');
+}
+
+function actionButton(action, id, label, kind) {
+  const key = action + ':' + id;
+  const disabled = state.busy.has(key) ? ' disabled' : '';
+  return `<button class="btn ${kind || 'ghost'} small" data-action="${action}" data-id="${id}"${disabled}>${label}</button>`;
+}
+
+function renderCustomerOrders() {
+  const el = $('#customerOrders');
+  const list = [...state.orders.values()].sort((a, b) => Number(b.order.id) - Number(a.order.id));
+  if (!list.length) {
+    el.innerHTML = '<div class="empty small">还没有订单</div>';
+    return;
+  }
+
+  el.innerHTML = list.map(({ order }) => {
+    const actions = [];
+    if (order.status === 'UNPAID' || order.status === 'PAYING') {
+      actions.push(actionButton('pay', order.id, '支付', 'primary'));
+      actions.push(actionButton('cancel', order.id, '取消', 'ghost'));
+    }
+    if (order.status === 'ACCEPTED') {
+      actions.push(actionButton('complete', order.id, '确认完成', 'primary'));
+    }
+    return `
+      <div class="list-item clickable" data-goto="${order.id}">
+        <div class="li-main">
+          <b>#${order.id}</b>
+          <span class="muted">¥${money(order.amount)}</span>
+          <span class="pill ${order.status}">${statusLabel(order.status)}</span>
+        </div>
+        ${actions.length ? `<div class="li-actions">${actions.join('')}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderMerchant() {
+  const all = [...state.orders.values()].sort((a, b) => Number(b.order.id) - Number(a.order.id));
+  const pending = all.filter(({ order }) => order.status === 'PAID');
+  const accepted = all.filter(({ order }) => order.status === 'ACCEPTED');
+
+  setText('#pendingCount', pending.length);
+  setText('#acceptedCount', accepted.length);
+
+  const pendingEl = $('#merchantPending');
+  pendingEl.innerHTML = pending.length ? pending.map(({ order }) => `
+    <div class="list-item">
+      <div class="li-main"><b>#${order.id}</b><span class="muted">¥${money(order.amount)}</span></div>
+      <div class="li-sub">剩余 <b class="countdown" data-order="${order.id}" data-kind="accept">--</b></div>
+      <div class="li-actions">${actionButton('accept', order.id, '接单', 'primary')}</div>
+    </div>`).join('') : '<div class="empty small">暂无待接单订单</div>';
+
+  const acceptedEl = $('#merchantAccepted');
+  acceptedEl.innerHTML = accepted.length ? accepted.map(({ order }) => `
+    <div class="list-item">
+      <div class="li-main"><b>#${order.id}</b><span class="muted">¥${money(order.amount)}</span></div>
+      <div class="li-sub">等待客户确认完成</div>
+    </div>`).join('') : '<div class="empty small">暂无履约中订单</div>';
+}
+
+function renderStats() {
+  const orders = [...state.orders.values()].map(x => x.order);
+  const accepted = orders.filter(o => o.status === 'ACCEPTED' || o.status === 'COMPLETED');
+  const completed = orders.filter(o => o.status === 'COMPLETED');
+  const refunded = orders.filter(o => o.status === 'REFUNDED');
+  const revenue = completed.reduce((sum, o) => sum + Number(o.amount || 0), 0);
+
+  setText('#statAccepted', accepted.length);
+  setText('#statCompleted', completed.length);
+  setText('#statRefunded', refunded.length);
+  setText('#statRevenue', '¥' + money(revenue));
+}
+
+function renderCard(rec) {
+  const { order, meta } = rec;
+  const steps = buildSteps(order);
+  const line = steps.map((step, index) => {
+    const conn = index ? `<span class="conn ${connClass(steps, index)}"></span>` : '';
+    return conn + `<span class="step ${step.state}">${step.label}</span>`;
+  }).join('');
+
+  const couponTag = order.couponId
+    ? `<span class="coupon-tag">券 #${order.couponId}${state.coupons.get(Number(order.couponId)) ? ' · ' + couponLabel(state.coupons.get(Number(order.couponId)).status) : ''}</span>`
+    : '';
+
+  return `
+    <article class="order-card ${isActive(order.status) ? 'active' : 'done'}"
+             id="order-card-${order.id}" data-id="${order.id}">
+      <div class="order-top">
+        <div class="order-id-amount"><b>#${order.id}</b><span>¥${money(order.amount)}</span></div>
+        <span class="pill ${order.status}">${statusLabel(order.status)}</span>
+      </div>
+      <div class="order-meta">
+        <span>客户 · 用户 ${order.userId}</span>
+        <span>商家 · 店铺 ${order.shopId}</span>
+        ${couponTag}
+      </div>
+      <div class="taskline">${line}</div>
+      ${watchdogHtml(order)}
+      ${branchHtml(order, meta)}
+    </article>`;
+}
+
+function renderBoard() {
+  const all = [...state.orders.values()].sort((a, b) => Number(b.order.id) - Number(a.order.id));
+  const active = all.filter(x => isActive(x.order.status));
+  const done = all.filter(x => !isActive(x.order.status));
+  const show = state.filter === 'active' ? active : state.filter === 'done' ? done : all;
+
+  setText('#boardSummary', `进行中 ${active.length} · 已结束 ${done.length}`);
+
+  const board = $('#orderBoard');
+  board.innerHTML = show.length
+    ? show.map(renderCard).join('')
+    : `<div class="empty">${state.orders.size
+        ? '当前筛选下没有订单'
+        : '还没有订单。先在左侧下单，观察任务线如何随支付/接单变化。'}</div>`;
+}
+
+function updateTotalPreview() {
+  const select = $('#productSelect');
+  const product = state.products.find(p => String(p.id) === select.value);
+  const qty = Math.max(1, Math.min(99, Number($('#qtyInput').value) || 1));
+  const coupon = state.coupons.get(Number($('#couponSelect').value));
+
+  if (!product) {
+    setText('#totalPreview', '—');
+    return;
+  }
+  let total = Number(product.price) * qty;
+  if (coupon && coupon.status === 'UNUSED') total -= Number(coupon.discount);
+  total = Math.max(total, 0.01);
+  setText('#totalPreview', `合计 ¥${money(total)}`);
+}
+
+function tickCountdowns() {
+  document.querySelectorAll('.countdown').forEach(el => {
+    const id = Number(el.dataset.order);
+    const kind = el.dataset.kind;
+    const rec = state.orders.get(id);
+    if (!rec) { el.textContent = '--'; return; }
+    const deadline = kind === 'pay' ? rec.meta.payDeadline : rec.meta.acceptDeadline;
+    if (!deadline) { el.textContent = '--'; return; }
+
+    const left = Math.ceil((deadline - Date.now()) / 1000);
+    if (left > 0) {
+      el.textContent = left + 's';
+      el.classList.remove('waiting');
+    } else {
+      el.textContent = '等待引擎…';
+      el.classList.add('waiting');
+    }
+  });
+}
+
+function renderAll() {
+  renderCouponSelect();
+  renderCouponList();
+  renderCustomerOrders();
+  renderBoard();
+  renderMerchant();
+  renderStats();
+  updateTotalPreview();
+  tickCountdowns();
+  state.dirty = false;
+}
+
+/* ============================== 页面动作 ============================== */
+async function createOrder() {
+  const productId = Number($('#productSelect').value);
+  const qty = Math.max(1, Math.min(99, Number($('#qtyInput').value) || 1));
+  const couponValue = $('#couponSelect').value;
+  const couponId = couponValue ? Number(couponValue) : null;
+
+  if (!productId) throw new Error('请选择商品');
+
+  const idempotencyKey = 'wb-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  const order = await withAuth(() => request('POST', '/api/orders', {
+    shopId: SHOP_ID,
+    items: [{ productId, quantity: qty }],
+    ...(couponId ? { couponId } : {})
+  }, { headers: { 'Idempotency-Key': idempotencyKey } }));
+
+  state.orders.set(Number(order.id), { order, meta: makeMeta(order) });
+  if (couponId) {
+    try {
+      const coupon = await withAuth(() => request('GET', '/api/coupons/' + couponId));
+      state.coupons.set(Number(coupon.id), coupon);
+    } catch (e) { /* ignore */ }
+  }
+
+  saveSession();
+  setEngineEvent(`客户下单 #${order.id}，支付超时任务已创建`);
+  toast(`订单 #${order.id} 已创建，等待支付`, 'success');
+  scrollToOrder(order.id);
+}
+
+async function payOrder(id) {
+  const pay = await withAuth(() => request('POST', `/api/orders/${id}/pay`));
+  if (pay.status !== 'PAID') {
+    if (!pay.payNo) throw new Error('支付单号为空');
+    await request('POST', '/api/pay/mock-success', { orderId: id, payNo: pay.payNo }, { token: null });
+  }
+
+  const final = await waitForStatus(id, 'PAID', 3000);
+  await refreshCoupons();
+  const current = state.orders.get(id) ? state.orders.get(id).order : null;
+
+  if (final && final.status === 'PAID') {
+    toast(`订单 #${id} 支付成功，等待商家接单`, 'success');
+  } else {
+    toast(`订单 #${id} 当前状态：${statusLabel(current ? current.status : 'UNKNOWN')}`, 'info');
+  }
+}
+
+async function cancelOrder(id) {
+  const order = await withAuth(() => request('POST', `/api/orders/${id}/cancel`));
+  const rec = state.orders.get(id);
+  if (rec && rec.order.status !== 'CANCELED') rec.meta.cancelReason = '用户取消';
+  applyOrder(order);
+  await refreshCoupons();
+  saveSession();
+  toast(`订单 #${id} 已取消`, 'success');
+}
+
+async function acceptOrder(id) {
+  const order = await withMerchantAuth(() =>
+    request('POST', `/api/orders/${id}/accept`, undefined, { token: state.merchantToken }));
+  applyOrder(order);
+  saveSession();
+  toast(`订单 #${id} 已接单`, 'success');
+}
+
+async function completeOrder(id) {
+  const order = await withAuth(() => request('POST', `/api/orders/${id}/complete`));
+  applyOrder(order);
+  saveSession();
+  toast(`订单 #${id} 已完成`, 'success');
+}
+
+async function issueCoupon() {
+  const coupon = await withAuth(() => request('POST', '/api/coupons',
+    { expireInSeconds: 120, discount: 10 },
+    { headers: { 'X-Admin-Token': ADMIN_TOKEN } }));
+
+  state.coupons.set(Number(coupon.id), coupon);
+  saveSession();
+  renderAll();
+  toast(`已发放券 #${coupon.id}（¥${money(coupon.discount)}）`, 'success');
+}
+
+async function handleAction(action, id) {
+  const key = action + ':' + id;
+  if (state.busy.has(key)) return;
+  state.busy.add(key);
+  renderAll();
+
+  try {
+    if (action === 'pay') await payOrder(id);
+    else if (action === 'cancel') await cancelOrder(id);
+    else if (action === 'accept') await acceptOrder(id);
+    else if (action === 'complete') await completeOrder(id);
+  } catch (e) {
+    toast(e.message || '操作失败', 'error');
+    await refreshOrderSafe(id);
+  } finally {
+    state.busy.delete(key);
+    renderAll();
+  }
+}
+
+function scrollToOrder(id) {
+  let el = document.getElementById('order-card-' + id);
+  if (!el) {
+    state.filter = 'all';
+    document.querySelectorAll('.tab').forEach(tab =>
+      tab.classList.toggle('active', tab.dataset.filter === 'all'));
+    renderBoard();
+    el = document.getElementById('order-card-' + id);
+  }
+  if (!el) return;
+
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('highlight');
+  setTimeout(() => el.classList.remove('highlight'), 1600);
+}
+
+/* ============================== 轮询 ============================== */
+async function poll() {
+  if (state.polling || !state.token) return;
+  state.polling = true;
+
+  try {
+    await refreshTasks();
+
+    if (Date.now() - state.lastMetricsAt > 3000) {
+      state.lastMetricsAt = Date.now();
+      await refreshMetrics();
+    }
+
+    await refreshOrders();
+
+    if (Date.now() - state.lastCouponsAt > 3000) {
+      state.lastCouponsAt = Date.now();
+      await refreshCoupons();
+    }
+  } catch (e) {
+    /* 网络抖动由下一轮重试 */
+  } finally {
+    state.polling = false;
+    if (state.dirty) renderAll();
+    else tickCountdowns();
+  }
+}
+
+/* ============================== 启动 ============================== */
+function renderBoardError() {
+  const board = $('#orderBoard');
+  if (board && !state.orders.size) {
+    board.innerHTML = '<div class="empty">无法连接后端。请确认 DueFlow 已启动（默认 http://localhost:8081），页面会自动重试。</div>';
+  }
+}
+
+async function boot() {
+  try {
+    if (!state.token) await loginCustomer();
+    if (!state.merchantToken) await loginMerchant();
+    await loadProducts();
+    if (!state.restored) {
+      await restoreSession();
+      state.restored = true;
+    }
+
+    await refreshTasks();
+    await refreshMetrics();
+    await refreshOrders();
+    await refreshCoupons();
+    renderAll();
+
+    if (!state.started) {
+      state.started = true;
+      setInterval(poll, 1500);
+      setInterval(tickCountdowns, 250);
+    }
+
+    if ($('#engineEvent').textContent === '等待任务…') setEngineEvent('系统已连接，等待订单');
+  } catch (e) {
+    setEngineStatus(false);
+    renderBoardError();
+    toast('初始化失败：' + e.message, 'error');
+    setTimeout(boot, 5000);
+  }
+}
+
+/* ============================== 事件绑定 ============================== */
+$('#createOrderBtn').addEventListener('click', async () => {
+  if (state.busy.has('create')) return;
+  state.busy.add('create');
+  $('#createOrderBtn').disabled = true;
+  try {
+    await createOrder();
+  } catch (e) {
+    toast(e.message || '下单失败', 'error');
+  } finally {
+    state.busy.delete('create');
+    $('#createOrderBtn').disabled = state.products.length === 0;
+    renderAll();
+  }
+});
+
+$('#issueCouponBtn').addEventListener('click', async () => {
+  if (state.busy.has('coupon')) return;
+  state.busy.add('coupon');
+  $('#issueCouponBtn').disabled = true;
+  try {
+    await issueCoupon();
+  } catch (e) {
+    toast(e.message || '发券失败', 'error');
+  } finally {
+    state.busy.delete('coupon');
+    $('#issueCouponBtn').disabled = false;
+  }
+});
+
+$('#clearBoardBtn').addEventListener('click', () => {
+  if (!confirm('清空看板只会清空页面记录，不会删除数据库中的订单。继续？')) return;
+  state.orders.clear();
+  state.coupons.clear();
+  state.taskStatus.clear();
+  state.tasksInitialized = false;
+  localStorage.removeItem(STORAGE_KEY);
+  setEngineEvent('看板已清空');
+  renderAll();
+  toast('看板已清空（数据库订单未删除）', 'success');
+});
+
+$('#engineHelpBtn').addEventListener('click', () => {
+  const help = $('#engineHelp');
+  const open = help.hidden;
+  help.hidden = !open;
+  $('#engineHelpBtn').setAttribute('aria-expanded', String(open));
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    state.filter = tab.dataset.filter;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    renderBoard();
+  });
+});
+
+$('#productSelect').addEventListener('change', updateTotalPreview);
+$('#qtyInput').addEventListener('input', updateTotalPreview);
+$('#couponSelect').addEventListener('change', updateTotalPreview);
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-action]');
+  if (btn) {
+    e.preventDefault();
+    await handleAction(btn.dataset.action, Number(btn.dataset.id));
+    return;
+  }
+  const row = e.target.closest('[data-goto]');
+  if (row) scrollToOrder(Number(row.dataset.goto));
+});
+
+/* ============================== 启动 ============================== */
+updateClock();
+setInterval(updateClock, 1000);
+boot();
+</script>
+</body>
+</html>
