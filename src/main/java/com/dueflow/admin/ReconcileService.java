@@ -9,9 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 【修改为】W3 新增：最小只读对账。
- * 只报告差异，不自动修；修复走 /api/admin/tasks/{id}/replay。
- * 定时化只需加 @Scheduled；当前先手动触发，降低复杂度。
+ * 最小只读对账。
  */
 @Service
 @RequiredArgsConstructor
@@ -74,7 +72,7 @@ public class ReconcileService {
                 LIMIT 100
                 """));
 
-        // 5. 订单 PAID 超过 1 分钟，但接单任务缺失或未成功（outbox 漏写 / 任务 DEAD / 卡住）
+        // 5. 订单 PAID 超过 1 分钟，但接单任务缺失或未成功
         result.put("paidWithoutAcceptSuccess", jdbc.queryForList("""
                 SELECT o.id AS order_id, o.status, o.pay_time,
                        t.id AS task_id, t.status AS task_status, t.execute_at
@@ -87,8 +85,7 @@ public class ReconcileService {
                 LIMIT 100
                 """));
 
-        // 6. 【修改为】Tier A：支付回调发现券状态异常时不再回滚支付（原实现会让订单卡在 PAYING），
-        // 改为记录后继续；这里把“订单已支付但券不是 USED”的差异报出来，交给人工处理。
+        // 6. 支付回调发现券状态异常时不再回滚支付（原实现会让订单卡在 PAYING）
         result.put("paidButCouponNotUsed", jdbc.queryForList("""
                 SELECT o.id AS order_id, o.status AS order_status,
                        c.id AS coupon_id, c.status AS coupon_status

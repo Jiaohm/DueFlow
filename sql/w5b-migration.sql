@@ -1,5 +1,3 @@
--- W5-B 迁移：可重复执行
--- 已用 Docker 全栈的，直接 docker compose down -v 重建即可，不需要本文件。
 
 SET @exists := (SELECT COUNT(*) FROM information_schema.columns
     WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'pay_no');

@@ -49,9 +49,6 @@ public class AppointmentService {
         return appointment;
     }
 
-    /**
-     * 【修改为】W5-B：查询校验归属，避免看到别人的预约。
-     */
     public Appointment get(Long userId, Long id) {
         Appointment appointment = appointmentMapper.selectById(id);
         if (appointment == null || !appointment.getUserId().equals(userId)) {

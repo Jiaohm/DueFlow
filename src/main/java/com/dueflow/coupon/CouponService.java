@@ -48,7 +48,7 @@ public class CouponService {
     }
 
     /**
-     * 【修改为】W5-B：查询校验归属，避免看到别人的券。
+     * 查询校验归属，避免看到别人的券。
      */
     public Coupon get(Long userId, Long id) {
         Coupon coupon = couponMapper.selectById(id);

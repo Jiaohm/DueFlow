@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 【修改为】W5-B：userId 来自登录态，不再由请求体传入。
+ * userId 来自登录态，不再由请求体传入。
  */
 @RestController
 @RequestMapping("/api/appointments")

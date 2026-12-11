@@ -11,19 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 【修改为】W2 阶段 B 新增：只把 taskId 发到 MQ。
- * worker 会回读 DB，所以消息里不携带业务状态，避免旧消息覆盖新状态。
- *
- * 【修改为】W3 阶段：加 publisher confirm + returns。
- * - confirm：broker ack 才认为发布成功；nack/超时就 releaseClaim。
- * - returns：消息不可路由（比如 binding 被删）时 broker 会退回；这里直接 releaseClaim，
- *   避免“convertAndSend 正常返回、任务却卡在 CLAIMED”。
- *
- * 【修改为】W4 优化：confirm 改成异步。
- * 原实现 get(3s) 会把 scheduler 单线程卡在每一条消息上；
- * 现在挂 whenComplete 回调，只有 nack/超时才 releaseClaim，scheduler 继续发下一条。
- */
+
 @Slf4j
 @Component
 public class DelayTaskPublisher {
@@ -50,9 +38,7 @@ public class DelayTaskPublisher {
         });
     }
 
-    /**
-     * 原来的写法只能表示把消息写进 TCP 缓冲区，然后返回。但是不知道网络包有没有丢，broker 有没有收下，只是以为发出去了。
-     */
+
     public void publish(Long taskId) {
         CorrelationData correlation = new CorrelationData(String.valueOf(taskId));
         rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY,
@@ -62,7 +48,7 @@ public class DelayTaskPublisher {
                     return message;
                 },
                 correlation);     // 把回执单交给 RabbitTemplate
-        // 【修改为】W4 优化：原实现是 correlation.getFuture().get(3, TimeUnit.SECONDS) 同步等待，
+
         // 每条消息都阻塞 scheduler；现在改成异步回调，只有失败才 releaseClaim。
         CompletableFuture<CorrelationData.Confirm> future = correlation.getFuture();
         if (future == null) {

@@ -13,16 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
-/**
- * 【修改为】W4 新增：HTTP traceId。起到快递单号的作用。
- * 读 X-Trace-Id，没有就生成；写入 MDC，业务日志和 delay_tasks.trace_id 都用它。
- * 任务执行线程由 worker 从任务表回填 MDC，不依赖 HTTP 线程。
- * 每个交接点都要抄一遍：（一个业务跨四个线程）
- * HTTP 线程生成单号，写进数据库任务里
- * 调度线程从任务里读出单号，写到自己便签上
- * 发消息时把单号塞进消息
- * worker 收到消息，取出单号，写到自己便签上
- */
 
 /**
  * Servlet 规范，由 Tomcat 调用，拦截所有请求

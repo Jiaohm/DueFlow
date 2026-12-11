@@ -21,31 +21,11 @@ import java.util.Set;
 public class DelayTaskScheduler {
 
     private final DelayTaskMapper taskMapper;
-    // 【修改为】W2 阶段 B：调度器不再执行 handler，只负责 claim + 发 MQ；执行交给 DelayTaskWorker
     // private final DelayTaskExecutor executor;
     private final DelayTaskPublisher publisher;
     private final DemoProperties properties;
     private final StringRedisTemplate redisTemplate;
 
-    /*
-     * 【修改为】W1 的原实现（只保留作对比，不再调用）：
-     * 每秒扫一次 DB 到期任务，claim 成功后同步执行。
-     * 问题：精度 = 1s、DB 每秒扫描、执行与调度同线程（一个慢任务阻塞全轮）。
-     *
-     * @Scheduled(fixedDelayString = "${dueflow.scheduler.fixed-delay-ms:1000}")
-     * public void poll() {
-     *     List<DelayTask> dueTasks = taskMapper.findDue(properties.scheduler().batchSize());
-     *     if (dueTasks.isEmpty()) {
-     *         return;
-     *     }
-     *     for (DelayTask task : dueTasks) {
-     *         if (taskMapper.claim(task.getId()) == 1) {
-     *             executor.execute(task);
-     *         }
-     *     }
-     *     log.info("polled {} due tasks", dueTasks.size());
-     * }
-     */
 
     /** 最近一次 Redis 轮询失败告警时间，避免 Redis 宕机时每 200ms 刷一条日志 */
     private volatile long lastRedisWarnAt = 0;
@@ -53,8 +33,6 @@ public class DelayTaskScheduler {
     /**
      * DB → Redis ZSet 定时灌入。
      * 每 5 秒把未来 24h 内到期的 PENDING 任务写进 ZSet，member=taskId，score=execute_at 毫秒。
-     * 为什么不在创建任务时直接 ZADD：业务事务还没提交时写 Redis，回滚会留下幽灵任务；
-     * 交给 refill 幂等重灌（ZADD 会更新 score），Redis 丢了也能重建。
      */
     @Scheduled(fixedDelayString = "${dueflow.scheduler.refill-interval-ms:5000}")
     public void refill() {       // DB → Redis
@@ -133,9 +111,6 @@ public class DelayTaskScheduler {
 
     /**
      * DB 轮询保留为兜底：每 5s 扫一次 DB。
-     * 用途：Redis 被 FLUSHDB / Redis 宕机 / ZSet 尚未灌入时，任务仍然不丢。
-     * 与 ZSet 主链路共用 claim CAS，所以两条路同时跑也不会重复执行。
-     * 兜底拿到任务后同样发 MQ，不直接执行，保证 worker 是唯一执行入口。
      */
     @Scheduled(fixedDelayString = "${dueflow.scheduler.fixed-delay-ms:5000}")
     public void fallbackScan() {         // DB 兜底 → MQ
@@ -163,10 +138,7 @@ public class DelayTaskScheduler {
     }
 
     /**
-     * 【修改为】W3 新增：CLAIMED 超时补偿。
-     * 调度器 claim 后、publish 前崩溃，任务会永远停在 CLAIMED；
-     * 这里把 claim_time 超过阈值的任务重置回 PENDING，refill/fallback 会重新灌入并发布。
-     * 阈值必须大于 handler 最长执行时间，否则会把仍在执行的任务重置
+     * CLAIMED 超时补偿。
      * （业务 CAS 能防重复副作用，但会重复执行）。
      */
     @Scheduled(fixedDelayString = "${dueflow.scheduler.compensate-interval-ms:30000}")

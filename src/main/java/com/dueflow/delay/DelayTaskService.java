@@ -32,7 +32,7 @@ public class DelayTaskService {
         task.setRetryCount(0);
         task.setMaxRetry(5);
         task.setPayload(toJson(payload));
-        // 【修改为】W4：traceId 从 HTTP filter 的 MDC 带到任务表；worker 执行时再回填 MDC
+        // traceId 从 HTTP filter 的 MDC 带到任务表；worker 执行时再回填 MDC
         task.setTraceId(MDC.get("traceId"));
         taskMapper.insert(task);
         return task;

@@ -15,7 +15,6 @@ import java.util.UUID;
 
 /**
  * 演示级登录：userId 换 token，不校验密码。
- * 目的不是账号体系，而是让后续请求的 userId 来自登录态，不能由请求体伪造。
  */
 // 登录换 token 存 Redis、拦截器写 UserContext、匿名 401
 @RestController

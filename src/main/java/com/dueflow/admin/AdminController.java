@@ -47,9 +47,7 @@ public class AdminController {
     }
 
     /**
-     * 【修改为】W3 新增：手动重放 PENDING/CLAIMED/DEAD 任务。
-     * 只重置 DB 状态，让 refill/fallback 重新发布；
-     * retry_count 归零，避免 DEAD 任务重放后立刻再次超限。
+     * 手动重放 PENDING/CLAIMED/DEAD 任务。
      */
     @PostMapping("/tasks/{taskId}/replay")
     public Map<String, Object> replay(@PathVariable Long taskId) {
@@ -66,9 +64,7 @@ public class AdminController {
         return Map.<String, Object>of("taskId", taskId, "status", "PENDING");
     }
 
-    /**
-     * 【修改为】W3 新增：查看 DLQ 审计记录（由 DelayTaskWorker 的死信消费者写入）。
-     */
+
     @GetMapping("/dlq")
     public List<DelayTaskLog> dlq() {
         return logMapper.selectList(new LambdaQueryWrapper<DelayTaskLog>()
@@ -78,16 +74,13 @@ public class AdminController {
     }
 
     /**
-     * 【修改为】W3 新增：只读对账。返回 5 类差异，不自动修复。
+     * 只读对账。返回 5 类差异，不自动修复。
      */
     @GetMapping("/reconcile")
     public Map<String, Object> reconcile() {
         return reconcileService.reconcile();
     }
 
-    /**
-     * 【修改为】W4 新增：最小指标（任务状态、retry/dead/DLQ、lag 分位数）。
-     */
     @GetMapping("/metrics")
     public Map<String, Object> metrics() {
         return metricsService.metrics();

@@ -13,11 +13,7 @@ public final class PaySign {
 
     private static final String SECRET = "demo-secret";
 
-    /**
-     * 【修改为】Tier A：原签名只覆盖 orderId + payNo，金额不在签名里。
-     * 攻击者拿到合法 payNo 后可以伪造“支付成功”而不改金额，服务端无法发现。
-     * 现在把金额按“分”纳入签名；用整数分避免 50.0/50.00 的字符串格式差异。
-     */
+
     public static String sign(Long orderId, String payNo, BigDecimal amount) {
         long cents = amount.setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
         String raw = orderId + ":" + payNo + ":" + cents + ":" + SECRET;

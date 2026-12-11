@@ -23,8 +23,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 【修改为】W5-B：原实现里 userId 和 amount 都由请求传入，支付也是直接改 PAID；
- * 现在 userId 来自登录态、金额由服务端计价、PAID 只能由支付回调推进。
+
  * 订单状态机：UNPAID → PAYING → PAID → ACCEPTED → COMPLETED，逆向为 CANCELED / REFUNDED。
  */
 @Slf4j
@@ -42,8 +41,6 @@ public class OrderService {
 
     /**
      * 建单 + 明细 + 锁券 + 支付超时任务，同一事务。
-     * 【修改为】Tier A：原方案没有幂等键，同一请求重试会创建多张订单、重复锁券。
-     * 现在先按 (userId, Idempotency-Key) 查已有订单；并发撞唯一索引时回查并返回原单。
      */
     @Transactional
     public Order create(Long userId, String idempotencyKey, CreateOrderRequest request) {
@@ -98,7 +95,7 @@ public class OrderService {
         try {
             orderMapper.insert(order);
         } catch (DuplicateKeyException e) {
-            // 【修改为】Tier A：并发重复请求由唯一索引兜底；回查后返回已有订单，
+            // 并发重复请求由唯一索引兜底；回查后返回已有订单，
             // 不再插入订单明细、重复锁券、重复创建超时任务。
             // 必须用 FOR UPDATE 当前读：普通 SELECT 在 REPEATABLE READ 下仍是旧快照，看不到对方刚提交的订单。
             Order existing = requestId == null ? null
@@ -173,23 +170,18 @@ public class OrderService {
 
     /**
      * 支付回调：验签 + 校验金额 + CAS PAYING → PAID。
-     * 【修改为】Tier A：原方案签名只覆盖 orderId/payNo，金额可被篡改；
-     * 且 REFUNDED 等终态收到回调会抛异常，支付平台会无限重试。
+
      */
     @Transactional
     public void payNotify(Long orderId, String payNo, BigDecimal amount, String sign, boolean success) {
         if (amount == null || !PaySign.verify(orderId, payNo, amount, sign)) {
             throw new BizException("支付回调验签失败");
         }
-        // 【修改为】Tier A：原实现这里用普通 SELECT（快照读）。如果支付超时先提交 CANCELED，
-        // payIfPaying 会更新 0 行；后面的第二次 SELECT 仍复用旧快照看到 PAYING，
-        // 于是误走 case PAYING 返回 200，订单已取消但钱没退。
-        // 现在入口直接 FOR UPDATE 当前读并锁住订单行，回调和超时/用户取消只能按行锁串行。
+
         Order order = orderMapper.selectByIdForUpdate(orderId);
         if (order == null) {
             throw new BizException("订单不存在");
         }
-        // 【修改为】Tier A：原方案不校验回调金额，签名通过就能把订单改成 PAID。
         if (order.getAmount().compareTo(amount) != 0) {
             throw new BizException("支付金额不匹配");
         }
@@ -202,7 +194,6 @@ public class OrderService {
             if (order.getCouponId() != null) {
                 int used = couponMapper.useIfLocked(order.getCouponId(), orderId);
                 if (used == 0) {
-                    // 【修改为】Tier A：原实现抛异常会让整个回调事务回滚，订单卡在 PAYING，
                     // 支付平台会一直重试。钱已到账时不能因为券状态异常而否定支付；先记录，交对账发现。
                     log.warn("order {} paid but coupon {} not LOCKED, leave for reconcile",
                             orderId, order.getCouponId());
@@ -218,9 +209,9 @@ public class OrderService {
             log.info("order {} paid by notify", orderId);
             return;
         }
-        // 【修改为】Tier A：CAS 失败后不再做第二次普通 SELECT；order 是入口锁住的那一行，状态稳定。
+        // CAS 失败后不再做第二次普通 SELECT；order 是入口锁住的那一行，状态稳定。
         switch (Order.Status.valueOf(order.getStatus())) {
-            // 【修改为】Tier A：终态收到重复回调应幂等成功，不能抛异常让支付平台无限重试。
+            // 终态收到重复回调应幂等成功，不能抛异常让支付平台无限重试。
             case PAID, ACCEPTED, COMPLETED, REFUNDING, REFUNDED ->
                     log.info("order {} duplicate/terminal notify, ignore", orderId);
             case PAYING -> {
@@ -230,9 +221,6 @@ public class OrderService {
                 log.info("order {} notify already processing", orderId);
             }
             case CANCELED -> {
-                // 【修改为】Tier A：原实现直接 CANCELED → REFUNDED，退款失败无重试入口。
-                // 现在先 CAS 到 REFUNDING，调 mock 退款，成功再 REFUNDED；失败抛异常让支付平台重试回调。
-                // 【修改为】Tier A：晚到回调也要匹配订单当前 payNo，避免旧支付单触发退款。
                 if (!payNo.equals(order.getPayNo())) {
                     throw new BizException("支付单号不匹配");
                 }
@@ -250,8 +238,6 @@ public class OrderService {
 
     /**
      * 商家接单。
-     * 【修改为】Tier A：原实现 accept(Long id) 只按 orderId 做 CAS，不校验操作人/店铺，
-     * 任意登录用户传一个 orderId 就能接单。现在先校验订单属于当前商家店铺，再改状态。
      */
     @Transactional
     public Order accept(Long shopId, Long id) {
@@ -264,7 +250,6 @@ public class OrderService {
         }
         int accepted = orderMapper.acceptIfPaid(id);
         if (accepted == 0) {
-            // 【修改为】Tier A：CAS 失败后用当前读回查；普通 SELECT 可能仍是旧快照，
             // 并发接单时会把已 ACCEPTED 误判成 PAID，重复请求返回 400。
             Order current = orderMapper.selectByIdForUpdate(id);
             if (current != null && Order.Status.ACCEPTED.name().equals(current.getStatus())) {
@@ -280,7 +265,7 @@ public class OrderService {
     public Order complete(Long userId, Long id) {
         int done = orderMapper.completeIfAccepted(id, userId);
         if (done == 0) {
-            // 【修改为】Tier A：CAS 失败后用当前读回查，避免并发完成后旧快照仍显示 ACCEPTED。
+            // CAS 失败后用当前读回查，避免并发完成后旧快照仍显示 ACCEPTED。
             Order current = requireOrderForUpdate(id, userId);
             if (Order.Status.COMPLETED.name().equals(current.getStatus())) {
                 return current;
@@ -296,7 +281,6 @@ public class OrderService {
         Order order = requireOrder(id, userId);
         int canceled = orderMapper.cancelIfUnpaidOrPaying(id, userId);
         if (canceled == 0) {
-            // 【修改为】Tier A：CAS 失败后用当前读回查，避免并发取消时旧快照仍显示 PAYING。
             Order current = requireOrderForUpdate(id, userId);
             if (Order.Status.CANCELED.name().equals(current.getStatus())) {
                 return current;
@@ -312,7 +296,7 @@ public class OrderService {
         return requireOrder(id, userId);
     }
 
-    /** 【修改为】Tier A：mock 支付回调从订单取真实金额来签名，避免调用方自带金额。 */
+
     public Order getForPay(Long id) {
         return orderMapper.selectById(id);
     }
@@ -335,7 +319,7 @@ public class OrderService {
         return order;
     }
 
-    /** 【修改为】Tier A：CAS 失败后的归属回查用当前读，避免 REPEATABLE READ 旧快照误判状态。 */
+
     private Order requireOrderForUpdate(Long id, Long userId) {
         Order order = orderMapper.selectByIdForUpdate(id);
         if (order == null || !order.getUserId().equals(userId)) {

@@ -9,11 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 【修改为】W4 新增：最小指标。
- * 不引入 Prometheus；用 SQL 聚合 + 最近 1 小时、最近 1000 条 SUCCESS 日志算 lag 分位数。
- * 限定 1 小时是为了避免历史测试数据（比如 W1 遗留的过期任务）把 p99 拉爆。
- */
+
 @Service
 @RequiredArgsConstructor
 public class MetricsService {

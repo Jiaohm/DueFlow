@@ -18,9 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 
 /**
- * 【修改为】W5-B：发券的 userId 来自登录态，券带抵扣金额。
- * 【修改为】Tier A：原方案任意登录用户都能给自己发任意金额的券，等于自己印钱；
- * 现在发券额外要求 X-Admin-Token（本地 demo 的共享密钥，真实系统应接管理员角色）。
+ * 发券的 userId 来自登录态，券带抵扣金额。
  */
 @RestController
 @RequestMapping("/api/coupons")

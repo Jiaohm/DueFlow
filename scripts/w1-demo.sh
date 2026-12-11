@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# 【修改为】W5-A：原脚本只覆盖 W1，且依赖本机 mysql 客户端绝对路径 + 固定 sleep。
-# 【修改为】W5-B：所有业务请求先登录，下单改为商品计价，支付走回调。
 # 覆盖：鉴权、未支付取消、券抵扣/释放、支付+接单+完成、重复回调、已取消后支付退款、
 #       用户取消、预约提醒、券过期、管理接口。
 set -euo pipefail
 
 API="${API:-http://127.0.0.1:8081}"
-# 【修改为】Tier A：商家身份用配置的 userId 做最小校验；发券需要管理端 token。
 MERCHANT_USER_ID="${MERCHANT_USER_ID:-1001}"
 ADMIN_TOKEN="${ADMIN_TOKEN:-demo-admin}"
 
@@ -69,7 +66,6 @@ amount_eq() { # json expected
 }
 
 sign() { # orderId payNo amount
-  # 【修改为】Tier A：金额按“分”纳入签名；原签名只有 orderId:payNo:secret。
   # demo-secret 是演示用共享密钥，需与后端 PaySign.SECRET 保持一致。
   "$PY" -c "import hashlib; cents=round(float('$3')*100); print(hashlib.md5(('$1:$2:%d:demo-secret' % cents).encode()).hexdigest())"
 }
@@ -80,7 +76,6 @@ notify_pay() { # orderId payNo amount success
 }
 
 issue_coupon() { # body
-  # 【修改为】Tier A：发券现在要求管理端 token；原接口任意登录用户都能自领。
   api -X POST "$API/api/coupons" -H "Content-Type: application/json" \
     -H "X-Admin-Token: $ADMIN_TOKEN" -d "$1"
 }
@@ -89,7 +84,7 @@ echo "== 0. 登录与鉴权 =="
 TOKEN=$(curl -s -X POST "$API/api/auth/login" -H "Content-Type: application/json" \
   -d '{"userId":1}' | json_field token)
 [ -n "$TOKEN" ] || fail "login"
-# 【修改为】Tier A：商家用配置的 userId 登录，接单时必须用这个 token。
+# 商家用配置的 userId 登录，接单时必须用这个 token。
 MERCHANT_TOKEN=$(curl -s -X POST "$API/api/auth/login" -H "Content-Type: application/json" \
   -d "{\"userId\":$MERCHANT_USER_ID}" | json_field token)
 [ -n "$MERCHANT_TOKEN" ] || fail "merchant login"
@@ -125,7 +120,6 @@ ORDER_B=$(api -X POST "$API/api/orders" -H "Content-Type: application/json" \
 pass "same Idempotency-Key returns same order"
 
 echo "== 1c. 并发幂等 =="
-# 【修改为】Tier A：两个请求同时撞同一个 key，验证唯一索引冲突分支；
 # 普通 SELECT 在 REPEATABLE READ 下会读旧快照，必须靠 FOR UPDATE 当前读回查。
 IDEM_KEY2="concurrent-$(date +%s)-$RANDOM"
 A_FILE=$(mktemp); B_FILE=$(mktemp)
@@ -142,7 +136,7 @@ ID_B=$(echo "$B_JSON" | grep -o '"id":[0-9]*' | head -1)
 pass "concurrent same Idempotency-Key returns same order"
 
 echo "== 2. 券抵扣 + 超时释放 =="
-# 【修改为】Tier A：不带管理端 token 发券必须被拒。
+# 不带管理端 token 发券必须被拒。
 CODE=$(api -X POST "$API/api/coupons" -H "Content-Type: application/json" \
   -d '{"expireInSeconds":60,"discount":10}' -o /dev/null -w "%{http_code}")
 [ "$CODE" = "400" ] || fail "coupon issue without admin token should be 400, got $CODE"
@@ -170,7 +164,7 @@ ORDER3_AMOUNT=$(api "$API/api/orders/$ORDER3_ID" | json_field amount)
 notify_pay "$ORDER3_ID" "$PAY_NO" "$ORDER3_AMOUNT" true
 wait_value "$API/api/orders/$ORDER3_ID" status PAID 10 || fail "order3 not PAID"
 notify_pay "$ORDER3_ID" "$PAY_NO" "$ORDER3_AMOUNT" true
-# 【修改为】Tier A：普通用户接单必须被拒，商家 token 才能接。
+# 普通用户接单必须被拒，商家 token 才能接。
 CODE=$(api -X POST "$API/api/orders/$ORDER3_ID/accept" -o /dev/null -w "%{http_code}")
 [ "$CODE" = "400" ] || fail "normal user accept should be 400, got $CODE"
 merchant_api -X POST "$API/api/orders/$ORDER3_ID/accept" >/dev/null
@@ -226,7 +220,6 @@ PAY6_NO=$(echo "$PAY6_JSON" | json_field payNo)
 ORDER6_AMOUNT=$(api "$API/api/orders/$ORDER6_ID" | json_field amount)
 notify_pay "$ORDER6_ID" "$PAY6_NO" "$ORDER6_AMOUNT" true
 wait_value "$API/api/orders/$ORDER6_ID" status PAID 10 || fail "order6 not PAID"
-# 【修改为】Tier A：退款不再是一次状态翻转；等待 accept-timeout 任务执行 mock 退款后变 REFUNDED。
 wait_value "$API/api/orders/$ORDER6_ID" status REFUNDED 30 || fail "order6 not refunded by accept timeout"
 wait_task MERCHANT_ACCEPT_TIMEOUT "$ORDER6_ID" 10 || fail "accept-timeout/refund task"
 pass "order $ORDER6_ID refunded after merchant accept timeout"

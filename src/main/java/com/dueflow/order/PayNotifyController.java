@@ -26,7 +26,6 @@ public class PayNotifyController {
 
     @PostMapping("/notify")     //真实回调（要自己算签名）
     public Map<String, String> notify(@RequestBody @Valid NotifyRequest request) {
-        // 【修改为】Tier A：原回调只验 orderId/payNo，不验金额；现在金额也参与验签。
         orderService.payNotify(request.orderId(), request.payNo(), request.amount(),
                 request.sign(), request.success());
         return Map.of("code", "SUCCESS");
@@ -35,8 +34,6 @@ public class PayNotifyController {
     /**
      * 演示用：模拟支付平台“支付成功”，后端生成合法签名后走同一回调逻辑。
      * 真实系统不会暴露这个接口，管理页用它替代浏览器计算 MD5。
-     * 【修改为】Tier A：原接口无条件可用；现在受 dueflow.mock-pay-enabled 开关控制，
-     * 生产环境配置 false 即可关闭，避免伪造支付成功。
      */
     @PostMapping("/mock-success")    // 演示用，后端自己生成合法签名
     public Map<String, String> mockSuccess(@RequestBody @Valid MockRequest request) {
@@ -56,7 +53,7 @@ public class PayNotifyController {
     public record NotifyRequest(
             @NotNull Long orderId,
             @NotNull String payNo,
-            // 【修改为】Tier A：回调必须带金额，服务端会与订单金额比对。
+            // 回调必须带金额，服务端会与订单金额比对。
             @NotNull BigDecimal amount,
             @NotNull String sign,
             boolean success

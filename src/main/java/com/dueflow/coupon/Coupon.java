@@ -16,7 +16,7 @@ public class Coupon {
     private Long id;
     private Long userId;
     private String status;
-    // 【修改为】W5-B：券开始参与计价，下单时从商品总额中抵扣
+    // 券开始参与计价，下单时从商品总额中抵扣
     private BigDecimal discount;
     private LocalDateTime expireAt;
     private Long orderId;

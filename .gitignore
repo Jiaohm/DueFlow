@@ -5,8 +5,6 @@ target/
 *.log
 .env
 .env.*
-
-# 个人文档（不公开）
 My.md
 My - 副本.md
 Record.md
@@ -17,8 +15,6 @@ Interview.md
 FaultInjection.md
 Answers.md
 ArchitectureReview.md
-
-# 本地开发 / 压测脚本（仅保留演示脚本）
 scripts/demo.bat
 scripts/load-test.sh
 scripts/dueflow-load.jmx
@@ -26,10 +22,6 @@ scripts/run-load-test.bat
 scripts/start-local-mysql.bat
 scripts/start-local-mysql.sh
 scripts/stop-local-mysql.sh
-
-# 本地图片
 img.png
 *.png
-
-# Maven Wrapper jar（properties 需要提交）
 .mvn/wrapper/maven-wrapper.jar

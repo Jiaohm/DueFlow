@@ -37,7 +37,6 @@ public class OrderPayTimeoutHandler implements TaskHandler {
             return;
         }
 
-        // 【修改为】W5-B：原 cancelIfUnpaid 只处理 UNPAID，发起支付后回调没到会把订单卡在 PAYING。
         // 现在 UNPAID / PAYING 都取消；晚到的支付回调由 payNotify 自动退款。
         int canceled = orderMapper.cancelIfUnpaidOrPaying(orderId, order.getUserId());
         if (canceled == 0) {

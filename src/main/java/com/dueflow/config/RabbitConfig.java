@@ -10,9 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * 【修改为】W2 阶段 B 新增：RabbitMQ 拓扑。
- * 交换机、队列都持久化；消息本身在 DelayTaskPublisher 里设为 PERSISTENT。
- * DLX / 死信队列留到 W3。
+ * RabbitMQ 拓扑。
  */
 @Configuration
 public class RabbitConfig {
@@ -20,7 +18,7 @@ public class RabbitConfig {
     public static final String EXCHANGE = "dueflow.delay";    // 交换机（按规则转发）
     public static final String QUEUE = "dueflow.delay.task";    //存消息的队列
     public static final String ROUTING_KEY = "task";             //路由编码
-    // 【修改为】W3 新增：死信交换机 / 死信队列
+    // 死信交换机 / 死信队列
     public static final String DLX = "dueflow.delay.dlx";
     public static final String DLQ = "dueflow.delay.dlq";
     public static final String DEAD_ROUTING_KEY = "dead";
@@ -34,8 +32,6 @@ public class RabbitConfig {
     @Bean
     public Queue delayQueue() {
         // 队列持久化
-        // 【修改为】W3：主队列绑定死信交换机。
-        // worker 用 basicNack(requeue=false) 时，消息转到 DLX → DLQ，而不是无限重投。
         return QueueBuilder.durable(QUEUE)
                 .deadLetterExchange(DLX)
                 .deadLetterRoutingKey(DEAD_ROUTING_KEY)

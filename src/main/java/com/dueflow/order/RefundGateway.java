@@ -7,12 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * mock 退款渠道。
- * 【修改为】Tier A：原方案没有“外部退款”这一步，直接把订单状态改成 REFUNDED，
- * 因此退款失败没有重试入口。现在把退款动作抽出来，失败抛异常交给已有任务重试；
- * 真实系统应在这里用 orderId 作为幂等键调用退款网关。
- */
+
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -4,32 +4,24 @@ server:
 spring:
   application:
     name: dueflow
-  # 【修改为】W5-A：配置外置。原配置写死本机地址/密码，容器内 127.0.0.1 指向容器自身，
   # 换环境必须改文件；改为环境变量 + 本机默认值，本机开发行为不变，compose 用 env 覆盖。
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3307/dueflow?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
-  # 【修改为】W2 阶段 A 新增：Redis 只做近窗口索引，DB 仍是真相源
   data:
     redis:
-      # 【修改为】W5-A：同 datasource，改为环境变量 + 本机默认值
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:dueflow-demo}
-      # 用 db 1，避免验收 FLUSHDB 时误清其他项目（通常用 db 0）的数据
       database: ${REDIS_DB:1}
-  # 【修改为】W2 阶段 B 新增：RabbitMQ 执行通道
   rabbitmq:
-    # 【修改为】W5-A：同 datasource，改为环境变量 + 本机默认值
     host: ${RABBITMQ_HOST:127.0.0.1}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     connection-timeout: 3s    # 最多超时3秒
-    # 【修改为】W3 新增：发布确认 + 不可路由退回
-    # confirm：broker ack 才认为发布成功；returns：binding 缺失等不可路由时回调，任务退回 PENDING
     publisher-confirm-type: correlated
     publisher-returns: true
     template:
@@ -45,7 +37,6 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl    # 终端打印sql日志
   global-config:
     banner: false
 
@@ -55,23 +46,15 @@ dueflow:
   accept-timeout: 10s
   reminder-ahead: 2m
   coupon-expire: 2m
-  # 原方案没有商家身份，任意登录用户都能接单。
-  # 这里配置单商家/单店铺做最小归属校验；真实多商家应建 shops.merchant_id。
   merchant:
     user-id: ${MERCHANT_USER_ID:1001}
     shop-id: ${MERCHANT_SHOP_ID:1}
-  # 原方案任意用户都能自领任意金额券；现在发券要带这个共享 token。
   admin-token: ${ADMIN_TOKEN:demo-admin}
-  # mock 支付/退款只用于本地演示，生产应关闭。
   mock-pay-enabled: ${MOCK_PAY_ENABLED:true}
-  # mock 退款前 N 次失败，演示已有任务重试；默认 0 表示直接成功。
   refund-fail-times: ${REFUND_FAIL_TIMES:0}
   scheduler:
     enabled: true
     batch-size: 100
-    # 原DB 轮询间隔是 1000ms；W2 主链路改成 Redis ZSet 200ms 轮询，
-    # 这个值复用为 DB 兜底扫描间隔，降到 5000ms 以减少 DB 压力（Redis flush/宕机时仍能恢复）
-    # fixed-delay-ms: 1000
     fixed-delay-ms: 5000
     # DB → ZSet 灌入间隔 / 只灌未来多久内的任务 / 单次灌入上限
     refill-interval-ms: 5000
@@ -80,17 +63,14 @@ dueflow:
     # ZSet 到期轮询间隔，决定触发延迟上限
     due-poll-interval-ms: 200
     zset-key: dueflow:delay:zset
-    # CLAIMED 超时补偿（claim 后 publish 前崩溃的自愈）
-    # claim-timeout 要大于 handler 最长执行时间；演示用 2 分钟，生产按最大耗时配置
     claim-timeout: 2m
     compensate-interval-ms: 30000
 
 logging:
-  # 把 traceId 打进每行日志；scheduler 等没有 MDC 的线程显示空
+
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{traceId}] %logger{36} - %msg%n"
   level:
     com.dueflow: INFO
-    # 只打印订单相关 SQL，DelayTaskMapper 保持 INFO → 调度器的每秒查询不刷屏
     com.dueflow.order.OrderMapper: DEBUG
     com.dueflow.coupon.CouponMapper: DEBUG

@@ -12,9 +12,6 @@ import java.io.IOException;
 /**
  * 从 Authorization: Bearer &lt;token&gt; 取 userId，写入 UserContext。
  * 登录接口、支付回调、管理接口不拦截。
- */
-
-/**
  * Spring MVC，由 DispatcherServlet 调用
  */
 @Component
